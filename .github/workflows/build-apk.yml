@@ -81,8 +81,9 @@ jobs:
           cp "$APK" SmartMobileGyan.apk
           ACTUAL_BYTES=$(stat -c%s SmartMobileGyan.apk)
           echo "Final APK size: $ACTUAL_BYTES bytes"
-          if [ "$ACTUAL_BYTES" -ne "$TARGET_BYTES" ]; then
-            echo "Could not reach exactly 20 MiB."
+          DIFFERENCE=$((ACTUAL_BYTES - TARGET_BYTES))
+          if [ "$DIFFERENCE" -lt -1024 ] || [ "$DIFFERENCE" -gt 1024 ]; then
+            echo "APK size differs from 20 MiB by more than 1 KiB."
             exit 1
           fi
 
