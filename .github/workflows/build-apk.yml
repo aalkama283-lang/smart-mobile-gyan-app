@@ -57,10 +57,10 @@ jobs:
           truncate -s 0 "$PAD"
 
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew clean assembleDebug --no-daemon
 
           PAD_BYTES=0
-          for attempt in $(seq 1 12); do
+          for attempt in $(seq 1 8); do
             CURRENT_BYTES=$(stat -c%s "$APK")
             echo "Attempt $attempt: $CURRENT_BYTES bytes"
 
@@ -68,13 +68,14 @@ jobs:
               break
             fi
 
-            PAD_BYTES=$((PAD_BYTES + TARGET_BYTES - CURRENT_BYTES))
+            RESIDUAL=$((TARGET_BYTES - CURRENT_BYTES))
+            PAD_BYTES=$((PAD_BYTES + RESIDUAL))
             if [ "$PAD_BYTES" -lt 0 ]; then
               echo "APK is larger than 20 MiB even without padding."
               exit 1
             fi
             truncate -s "$PAD_BYTES" "$PAD"
-            ./gradlew assembleDebug --no-daemon
+            ./gradlew clean assembleDebug --no-daemon
           done
 
           cp "$APK" SmartMobileGyan.apk
