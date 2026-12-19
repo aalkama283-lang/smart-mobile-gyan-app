@@ -29,22 +29,44 @@ jobs:
       - name: Create Gradle wrapper
         run: gradle wrapper --gradle-version 8.5
 
-      - name: Create launcher icons
+      - name: Create launcher icons from app logo
         run: |
-          python3 - <<'PY'
-          import base64
-          from pathlib import Path
+          cat > /tmp/GenerateIcons.java <<'JAVA'
+          import java.awt.Graphics2D;
+          import java.awt.RenderingHints;
+          import java.awt.image.BufferedImage;
+          import java.io.File;
+          import java.nio.file.Files;
+          import java.nio.file.Path;
+          import javax.imageio.ImageIO;
 
-          png = base64.b64decode(
-              "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk"
-              "+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
-          )
-          for size in ("mipmap-mdpi", "mipmap-hdpi", "mipmap-xhdpi",
-                       "mipmap-xxhdpi", "mipmap-xxxhdpi"):
-              directory = Path("app/src/main/res") / size
-              directory.mkdir(parents=True, exist_ok=True)
-              (directory / "ic_launcher.png").write_bytes(png)
-          PY
+          public class GenerateIcons {
+              public static void main(String[] args) throws Exception {
+                  BufferedImage source = ImageIO.read(
+                      new File(".github/assets/app-logo.png"));
+                  String[] densities = {
+                      "mipmap-mdpi", "mipmap-hdpi", "mipmap-xhdpi",
+                      "mipmap-xxhdpi", "mipmap-xxxhdpi"
+                  };
+                  int[] sizes = {48, 72, 96, 144, 192};
+                  for (int i = 0; i < sizes.length; i++) {
+                      Path output = Path.of("app/src/main/res", densities[i],
+                          "ic_launcher.png");
+                      Files.createDirectories(output.getParent());
+                      BufferedImage icon = new BufferedImage(
+                          sizes[i], sizes[i], BufferedImage.TYPE_INT_ARGB);
+                      Graphics2D graphics = icon.createGraphics();
+                      graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
+                          RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+                      graphics.drawImage(source, 0, 0, sizes[i], sizes[i], null);
+                      graphics.dispose();
+                      ImageIO.write(icon, "png", output.toFile());
+                  }
+              }
+          }
+          JAVA
+          javac -d /tmp /tmp/GenerateIcons.java
+          java -cp /tmp GenerateIcons
 
       - name: Build and size APK to exactly 20 MiB
         shell: bash
